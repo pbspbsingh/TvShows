@@ -15,6 +15,7 @@ object DohHttpClient {
         InetAddress.getByName("1.1.1.1"),
         InetAddress.getByName("1.0.0.1"),
     )
+    
     private const val DOH_URL = "https://cloudflare-dns.com/dns-query"
 
     fun newClient(tag: String = "doh"): OkHttpClient {
