@@ -77,4 +77,8 @@ dependencies {
     // Images
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+
+    // Network (Cloudflare DoH via DnsOverHttps)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.dnsoverhttps)
 }
