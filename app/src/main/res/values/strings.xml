@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TV Shows</string>
+    <string name="back">Back</string>
+    <string name="episodes">Episodes</string>
+    <string name="no_episodes">No episodes available</string>
+</resources>
