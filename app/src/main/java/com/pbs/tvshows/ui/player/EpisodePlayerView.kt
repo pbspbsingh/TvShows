@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.core.view.isVisible
 import androidx.media3.common.C
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
@@ -18,13 +19,17 @@ import androidx.media3.ui.TrackSelectionDialogBuilder
 import com.pbs.tvshows.R
 
 @OptIn(UnstableApi::class)
-internal class EpisodePlayerView(context: Context, private val alternateQualities: Map<String, String>) :
-    PlayerView(context) {
-
-    constructor(context: Context) : this(context, emptyMap())
+internal class EpisodePlayerView(
+    context: Context,
+    private val alternateQualities: Map<String, String>,
+    private val partCount: Int,
+    private val onPartSelected: (Int) -> Unit,
+) : PlayerView(context) {
 
     private val qualityButton: View
+    private val partButton: View
     private var qualityDialog: Dialog? = null
+    private var partDialog: Dialog? = null
 
     private val trackListener = object : Player.Listener {
         override fun onTracksChanged(tracks: Tracks) {
@@ -42,11 +47,17 @@ internal class EpisodePlayerView(context: Context, private val alternateQualitie
         qualityButton.isVisible = false
         controls.addView(qualityButton, controls.indexOfChild(settingsButton))
         qualityButton.setOnClickListener { showQualityOptions() }
+
+        partButton = LayoutInflater.from(context).inflate(R.layout.player_part_button, controls, false)
+        partButton.isVisible = partCount > 1
+        controls.addView(partButton, controls.indexOfChild(settingsButton))
+        partButton.setOnClickListener { showPartOptions() }
     }
 
     override fun setPlayer(player: Player?) {
         if (this.player === player) return
         qualityDialog?.dismiss()
+        partDialog?.dismiss()
         this.player?.removeListener(trackListener)
         super.setPlayer(player)
         player?.addListener(trackListener)
@@ -88,5 +99,26 @@ internal class EpisodePlayerView(context: Context, private val alternateQualitie
             }
             .setNegativeButton(android.R.string.cancel, null)
             .create()
+    }
+
+    private fun showPartOptions() {
+        val currentPart = (player?.currentMediaItem?.mediaMetadata?.extras
+            ?.getInt(EXTRA_PART) ?: 1)
+        val title = context.getString(R.string.video_part)
+        val labels = (1..partCount).map { context.getString(R.string.part_label, it) }.toTypedArray()
+        partDialog = AlertDialog.Builder(context)
+            .setTitle(title)
+            .setSingleChoiceItems(labels, currentPart - 1) { dialog, index ->
+                dialog.dismiss()
+                onPartSelected(index + 1)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        partDialog?.setOnDismissListener { partDialog = null }
+        partDialog?.show()
+    }
+
+    private companion object {
+        const val EXTRA_PART = "com.pbs.tvshows.part"
     }
 }

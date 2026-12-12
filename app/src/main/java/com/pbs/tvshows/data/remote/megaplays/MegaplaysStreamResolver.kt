@@ -2,6 +2,7 @@ package com.pbs.tvshows.data.remote.megaplays
 
 import android.os.SystemClock
 import android.util.Log
+import com.pbs.tvshows.data.remote.EpisodeInfo
 import com.pbs.tvshows.data.remote.ResolvedStream
 import com.pbs.tvshows.data.remote.StreamResolver
 import com.pbs.tvshows.data.remote.net.DohHttpClient
@@ -23,10 +24,22 @@ class MegaplaysStreamResolver @Inject constructor() : StreamResolver {
 
     private val http: OkHttpClient = DohHttpClient.newClient("megaplays-resolver")
 
+    override suspend fun episodeInfo(episodeUrl: String): EpisodeInfo {
+        val doc = Jsoup.parse(http.get(episodeUrl, "Episode page"))
+        val embedUrls = doc.select("iframe[src*='megaplays']").map { it.attr("src") }
+        check(embedUrls.isNotEmpty()) { "No playback embed found for this episode" }
+        val partCount = embedUrls.size
+        Log.d(TAG, "Episode has $partCount part(s)")
+        return EpisodeInfo(partCount = partCount, embedUrls = embedUrls)
+    }
+
     override suspend fun resolve(episodeUrl: String, part: Int): ResolvedStream {
-        val episodeHtml = http.get(episodeUrl, "Episode page")
-        val embedUrl = extractEmbedUrl(episodeHtml, part)
-            ?: error("No playback embed found for this episode")
+        val info = episodeInfo(episodeUrl)
+        require(part in 1..info.partCount) { "Part $part is outside 1..${info.partCount}" }
+        return resolvePart(info.embedUrls[part - 1], part)
+    }
+
+    private suspend fun resolvePart(embedUrl: String, part: Int): ResolvedStream {
         val embedHtml = http.get(embedUrl, "Embed page")
         val requestToken = REQUEST_TOKEN.find(embedHtml)?.groupValues?.get(1)
             ?: error("The playback embed did not provide a stream lookup token")
@@ -44,12 +57,6 @@ class MegaplaysStreamResolver @Inject constructor() : StreamResolver {
         }.toMap()
         Log.d(TAG, "Part $part returned ${urls.size} stream URLs (hls=$isHls)")
         return resolveMegaplaysPlayback(urls, isHls)
-    }
-
-    private fun extractEmbedUrl(html: String, part: Int): String? {
-        val iframe = Jsoup.parse(html).selectFirst("iframe[src*='megaplays']") ?: return null
-        val src = iframe.attr("src")
-        return if (part == 1) src else src.replace(Regex("part=\\d+"), "part=$part")
     }
 
     private suspend fun fetchQualities(embedUrl: String, token: String): JSONObject {
