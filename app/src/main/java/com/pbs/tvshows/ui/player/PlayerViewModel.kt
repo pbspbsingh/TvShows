@@ -7,12 +7,10 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.pbs.tvshows.data.remote.AppDataSourceFactory
@@ -50,9 +48,6 @@ class PlayerViewModel @Inject constructor(
     private val _status = MutableStateFlow<PlaybackStatus>(PlaybackStatus.Loading)
     val status: StateFlow<PlaybackStatus> = _status.asStateFlow()
 
-    private val _hasQualityOptions = MutableStateFlow(false)
-    val hasQualityOptions: StateFlow<Boolean> = _hasQualityOptions.asStateFlow()
-
     val player: ExoPlayer by lazy {
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(
@@ -75,10 +70,6 @@ class PlayerViewModel @Inject constructor(
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         Log.d(TAG, "Playing=$isPlaying")
-                    }
-
-                    override fun onTracksChanged(tracks: Tracks) {
-                        _hasQualityOptions.value = tracks.hasMultipleVideoQualities()
                     }
 
                     override fun onRenderedFirstFrame() {
@@ -143,7 +134,3 @@ class PlayerViewModel @Inject constructor(
         const val TAG = "EpisodePlayback"
     }
 }
-
-internal fun Tracks.hasMultipleVideoQualities(): Boolean = groups
-    .filter { it.type == C.TRACK_TYPE_VIDEO }
-    .sumOf { group -> (0 until group.length).count(group::isTrackSupported) } > 1
