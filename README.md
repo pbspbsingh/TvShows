@@ -18,10 +18,10 @@ the Android app — the monorepo (Rust server, web, old apps) stays on `main`.
 | Live catalog | Channel discovery, show listings, and episode pagination verified on a Pixel 5a |
 | Room cache | ✅ Schema v1 — slug-keyed `Channel` → `Show` → `Episode` + `SyncMeta` (TTL bookkeeping); no migrations (app has never shipped) |
 | Refresh policy | Catalog and episode caches expire after 24 h. Non-empty reads with a fresh timestamp skip network refresh. Home and Detail can force a refresh |
-| Playback (Media3 ExoPlayer) | ✅ DoH OkHttp data source; HLS served from in-memory `megaplays-master://` registry; explicit M3U8 MIME on the MediaItem |
+| Playback (Media3 ExoPlayer) | ✅ HLS and MP4 over DoH. ExoPlayer adapts when a stream supplies a multivariant playlist. Separate provider URLs are available through the player quality control |
 | Stream URL persistence | 🔒 Never persisted — tokens are short-lived; resolved at play time |
 | DoH (Cloudflare) coverage | ✅ catalog · resolver · playback — ❌ Coil images still on system DNS (deferred, see below) |
-| Quality checks | Android Lint, ktlint, and playlist registry unit tests run with `./gradlew check` |
+| Quality checks | Android Lint, ktlint, catalog parser tests, and stream selection tests run with `./gradlew check` |
 
 ### Known issues
 
@@ -89,10 +89,8 @@ app/src/main/java/com/pbs/tvshows/
 │   │   ├── yodesi/     YodesiCatalogDataSource — catalog scraper (provider)
 │   │   ├── megaplays/  MegaplaysStreamResolver — stream resolver (provider)
 │   │   ├── CatalogDataSource
-│   │   ├── MasterPlaylistRegistry + InMemoryMasterPlaylistRegistry
-│   │   │               (megaplays-master://<key> ⇄ HLS master playlist, 10-min TTL)
-│   │   ├── AppDataSourceFactory — playback DataSource (registry + DoH OkHttp)
-│   │   └── StreamResolver / StreamResolution
+│   │   ├── AppDataSourceFactory — playback DataSource (DoH OkHttp)
+│   │   └── StreamResolver / ResolvedStream
 │   └── repository/     ShowRepository(Impl) — cache-first, TTL sync, IO dispatch,
 │                       page loops (cap 50), concurrency guard
 ├── di/                 AppModule · DatabaseModule · CatalogModule · StreamModule
@@ -103,16 +101,17 @@ Data flow: UI observes Room Flows (single source of truth) → `ShowRepository` 
 `CatalogDataSource` (24 h TTL, `sync_meta` keys `catalog` /
 `episodes:<showSlug>`) → upserts into Room. The UI never touches the network directly.
 
-Playback flow: episode → `StreamResolver.resolve()` (DoH) → master playlist registered in
-`MasterPlaylistRegistry` → synthetic `megaplays-master://<key>` MediaItem with explicit
-`MimeTypes.APPLICATION_M3U8` → `AppDataSourceFactory` serves it to ExoPlayer.
+Playback flow: episode → `StreamResolver.resolve()` (DoH) → provider stream URL and
+media type → ExoPlayer. One supported stream plays directly. When the provider supplies
+distinct quality URLs, the player starts with the highest advertised quality, following
+the provider's player, and offers the alternatives in its controls.
 
 ## Data sources
 
 - **Catalog** — `YodesiCatalogDataSource` uses Jsoup to read channels from the homepage,
   shows from each channel's show rail, and episodes from paginated show pages.
   Empty refreshes leave the last successful sync timestamp intact.
-- **Streams** — `MegaplaysStreamResolver` resolves an episode page → playback URL (HLS).
+- **Streams** — `MegaplaysStreamResolver` resolves an episode page to HLS or MP4 playback.
   URLs are short-lived: never cached in Room, resolved at play time.
 
 ## Repo & branches

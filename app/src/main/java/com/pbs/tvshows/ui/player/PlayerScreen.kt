@@ -43,9 +43,9 @@ fun PlayerScreen(onBack: () -> Unit, viewModel: PlayerViewModel = hiltViewModel(
         contentAlignment = Alignment.Center,
     ) {
         when (val current = status) {
-            PlaybackStatus.Ready -> AndroidView(
+            is PlaybackStatus.Ready -> AndroidView(
                 factory = { context ->
-                    EpisodePlayerView(context).apply { player = viewModel.player }
+                    EpisodePlayerView(context, current.alternateQualities).apply { player = viewModel.player }
                 },
                 modifier = Modifier.fillMaxSize(),
                 onRelease = { it.player = null },

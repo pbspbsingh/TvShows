@@ -1,5 +1,6 @@
 package com.pbs.tvshows.ui.player
 
+import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Context
 import android.view.LayoutInflater
@@ -17,7 +18,10 @@ import androidx.media3.ui.TrackSelectionDialogBuilder
 import com.pbs.tvshows.R
 
 @OptIn(UnstableApi::class)
-internal class EpisodePlayerView(context: Context) : PlayerView(context) {
+internal class EpisodePlayerView(context: Context, private val alternateQualities: Map<String, String>) :
+    PlayerView(context) {
+
+    constructor(context: Context) : this(context, emptyMap())
 
     private val qualityButton: View
     private var qualityDialog: Dialog? = null
@@ -52,16 +56,37 @@ internal class EpisodePlayerView(context: Context) : PlayerView(context) {
     private fun updateQualityButton(tracks: Tracks) {
         val supportedQualities = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
             .sumOf { group -> (0 until group.length).count(group::isTrackSupported) }
-        qualityButton.isVisible = supportedQualities > 1
+        qualityButton.isVisible = alternateQualities.size > 1 || supportedQualities > 1
     }
 
     private fun showQualityOptions() {
         val player = player ?: return
-        qualityDialog =
-            TrackSelectionDialogBuilder(context, context.getString(R.string.video_quality), player, C.TRACK_TYPE_VIDEO)
-                .build().apply {
-                    setOnDismissListener { qualityDialog = null }
-                    show()
+        val title = context.getString(R.string.video_quality)
+        qualityDialog = if (alternateQualities.size > 1) {
+            buildQualityUrlDialog(player, title)
+        } else {
+            TrackSelectionDialogBuilder(context, title, player, C.TRACK_TYPE_VIDEO).build()
+        }
+        qualityDialog?.setOnDismissListener { qualityDialog = null }
+        qualityDialog?.show()
+    }
+
+    private fun buildQualityUrlDialog(player: Player, title: String): Dialog {
+        val choices = alternateQualities.entries.toList()
+        val currentUrl = player.currentMediaItem?.localConfiguration?.uri?.toString()
+        val selected = choices.indexOfFirst { it.value == currentUrl }
+        return AlertDialog.Builder(context)
+            .setTitle(title)
+            .setSingleChoiceItems(choices.map { it.key }.toTypedArray(), selected) { dialog, index ->
+                val url = choices[index].value
+                val item = player.currentMediaItem
+                if (item != null && item.localConfiguration?.uri?.toString() != url) {
+                    player.setMediaItem(item.buildUpon().setUri(url).build(), player.currentPosition)
+                    player.prepare()
                 }
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
     }
 }

@@ -8,7 +8,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -29,7 +28,7 @@ import kotlinx.coroutines.withContext
 
 sealed interface PlaybackStatus {
     data object Loading : PlaybackStatus
-    data object Ready : PlaybackStatus
+    data class Ready(val alternateQualities: Map<String, String>) : PlaybackStatus
     data class Failed(val message: String) : PlaybackStatus
 }
 
@@ -97,16 +96,14 @@ class PlayerViewModel @Inject constructor(
                 // never cache.
                 val stream = withContext(Dispatchers.IO) { streamResolver.resolve(episodeUrl) }
                 val elapsed = SystemClock.elapsedRealtime() - started
-                Log.d(TAG, "Resolved stream in ${elapsed}ms (adaptive=${stream.isAbrMaster})")
-                // Explicit MIME: synthetic megaplays-master:// URIs carry no
-                // extension, and the factory needs it to pick the HLS source.
+                Log.d(TAG, "Resolved ${stream.mimeType} stream in ${elapsed}ms")
                 player.setMediaItem(
                     MediaItem.Builder()
                         .setUri(stream.playbackUrl)
-                        .setMimeType(MimeTypes.APPLICATION_M3U8)
+                        .setMimeType(stream.mimeType)
                         .build(),
                 )
-                _status.value = PlaybackStatus.Ready
+                _status.value = PlaybackStatus.Ready(stream.alternateQualities)
                 player.prepare()
             } catch (e: CancellationException) {
                 throw e
