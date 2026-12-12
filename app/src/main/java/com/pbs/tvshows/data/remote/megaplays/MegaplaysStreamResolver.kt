@@ -8,6 +8,7 @@ import com.pbs.tvshows.data.remote.net.DohHttpClient
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,7 +41,7 @@ class MegaplaysStreamResolver @Inject constructor(
         // 4. Build master playlist (≥2) or return direct (1)
         return if (qualities.size >= 2) {
             val masterPlaylist = buildMasterPlaylist(qualities)
-            val key = episodeUrl.hashCode().toString()
+            val key = "$episodeUrl#$part"
             val playbackUrl = registry.register(key, masterPlaylist)
             ResolvedStream(
                 playbackUrl = playbackUrl,
@@ -59,11 +60,10 @@ class MegaplaysStreamResolver @Inject constructor(
 
     private fun extractEmbedUrl(html: String, part: Int): String? {
         // <iframe src="https://hindi.megaplays.se/embed.php?slug=<slug>&part=<part>&ap=1">
-        val pattern = """<iframe src="(https://hindi\.megaplays\.se/embed\.php\?[^"]+)"""".toRegex()
-        val match = pattern.find(html) ?: return null
-        val baseUrl = match.groupValues[1].replace("&amp;", "&")
-        // Replace part parameter if needed
-        return if (part == 1) baseUrl else baseUrl.replace(Regex("part=\\d+"), "part=$part")
+        val doc = Jsoup.parse(html)
+        val iframe = doc.selectFirst("iframe[src*='megaplays']") ?: return null
+        val src = iframe.attr("src") // Jsoup decodes &amp; automatically
+        return if (part == 1) src else src.replace(Regex("part=\\d+"), "part=$part")
     }
 
     private fun extractRtToken(html: String): String? {

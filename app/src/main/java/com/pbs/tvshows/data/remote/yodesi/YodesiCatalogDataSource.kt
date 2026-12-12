@@ -7,6 +7,8 @@ import com.pbs.tvshows.data.remote.CatalogShow
 import com.pbs.tvshows.data.remote.net.DohHttpClient
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -23,51 +25,64 @@ class YodesiCatalogDataSource @Inject constructor() : CatalogDataSource {
     private val userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
 
     override suspend fun fetchChannels(): List<CatalogChannel> {
-        val html = http.get("$baseUrl/")
-        // Channels appear in "More Channels" section: <a class="rm-ch" href="/channel/<slug>"><span class="rm-ch-logo"><img src="..."></span><span class="rm-ch-text"><strong>Name</strong>
-        val channelPattern = """<a class="rm-ch" href="/channel/([^"]+)"[^>]*><span class="rm-ch-logo"><img src="([^"]+)".*?<strong>([^<]+)</strong>""".toRegex(RegexOption.DOT_MATCHES_ALL)
-        return channelPattern.findAll(html).map { match ->
-            val (slug, logo, name) = match.destructured
+        val doc = http.get("$baseUrl/").parse()
+        return doc.select("a.rm-ch").mapNotNull { ch ->
+            val href = ch.attr("href") // /channel/<slug>/
+            val slug = href.removePrefix("/channel/").removeSuffix("/")
+            if (slug.isBlank()) return@mapNotNull null
+            val name = ch.selectFirst("strong")?.text()?.trim() ?: return@mapNotNull null
+            val logo = ch.selectFirst("img.rm-ch-logo img, .rm-ch-logo img")?.attr("src")
             CatalogChannel(
                 slug = slug,
-                name = name.trim(),
-                logoUrl = "$baseUrl$logo",
+                name = name,
+                logoUrl = logo?.let { "$baseUrl$it" },
             )
-        }.toList()
+        }
     }
 
     override suspend fun fetchShows(channelSlug: String, page: Int): List<CatalogShow> {
         val url = if (page == 1) "$baseUrl/channel/$channelSlug/" else "$baseUrl/channel/$channelSlug/page/$page/"
-        val html = http.get(url)
-        // Shows: <article class="rm-show"><a class="rm-show-media" href="/category/<slug>" tabindex="-1" aria-hidden="true"><img src="...">...<h3 class="rm-show-title"><a href="/category/<slug>">Title</a></h3>...Latest <date>
-        val showPattern = """<article class="rm-show"><a class="rm-show-media" href="/category/([^"]+)"[^>]*><img src="([^"]+)".*?<h3 class="rm-show-title"><a href="/category/[^"]+">([^<]+)</a></h3>.*?Latest (\d+ [A-Z][a-z]+ \d{4})</span>""".toRegex(RegexOption.DOT_MATCHES_ALL)
-        return showPattern.findAll(html).map { match ->
-            val (slug, thumbnail, title, latestDate) = match.destructured
+        val doc = http.get(url).parse()
+        return doc.select("article.rm-show").mapNotNull { show ->
+            val slug = show.selectFirst("a.rm-show-media")?.attr("href")
+                ?.removePrefix("/category/")?.removeSuffix("/")
+                ?: return@mapNotNull null
+            val title = show.selectFirst("h3.rm-show-title")?.text()?.trim()
+                ?: return@mapNotNull null
+            val thumbnail = show.selectFirst("img")?.attr("src")
+            // "Latest 11 Dec 2026" lives in the meta line's second span
+            val latestDate = show.select("p.rm-show-meta span")
+                .map { it.text() }
+                .firstOrNull { it.startsWith("Latest ") }
+                ?.removePrefix("Latest ")?.trim()
             CatalogShow(
                 slug = slug,
-                title = title.trim(),
+                title = title,
                 channelSlug = channelSlug,
-                thumbnailUrl = "$baseUrl$thumbnail",
-                latestAirDate = parseDate(latestDate.trim()),
+                thumbnailUrl = thumbnail?.let { "$baseUrl$it" },
+                latestAirDate = latestDate?.let { parseDate(it) },
             )
-        }.toList()
+        }
     }
 
     override suspend fun fetchEpisodes(showSlug: String, page: Int): List<CatalogEpisode> {
         val url = if (page == 1) "$baseUrl/category/$showSlug/" else "$baseUrl/category/$showSlug/page/$page/"
-        val html = http.get(url)
-        // Episodes: <article class="rm-ep"...><a class="rm-ep-media" href="/<slug>/<id>/"><img src="...">...<time class="rm-airdate" datetime="YYYY-MM-DD">
-        val episodePattern = """<article class="rm-ep"[^>]*><a class="rm-ep-media" href="/([^"]+)/([a-f0-9]{16,})/"[^>]*><img src="([^"]+)".*?<time class="rm-airdate" datetime="([^"]+)">""".toRegex(RegexOption.DOT_MATCHES_ALL)
-        return episodePattern.findAll(html).map { match ->
-            val (slugPath, id, thumbnail, airDate) = match.destructured
+        val doc = http.get(url).parse()
+        return doc.select("article.rm-ep").mapNotNull { ep ->
+            val href = ep.selectFirst("a.rm-ep-media")?.attr("href") // /<slug>/<id>/
+                ?: return@mapNotNull null
+            val airDate = ep.selectFirst("time.rm-airdate")?.attr("datetime")
+            val thumbnail = ep.selectFirst("img")?.attr("src")
+            // Article cards (rm-ep is-article) are read articles, not episodes.
+            if (ep.hasClass("is-article")) return@mapNotNull null
             CatalogEpisode(
-                episodeUrl = "$baseUrl/$slugPath/$id/",
+                episodeUrl = "$baseUrl${href.removePrefix("/")}",
                 showSlug = showSlug,
                 airDate = airDate,
-                thumbnailUrl = "$baseUrl$thumbnail",
+                thumbnailUrl = thumbnail?.let { "$baseUrl$it" },
                 partCount = 1,
             )
-        }.toList()
+        }
     }
 
     private fun OkHttpClient.get(url: String): String {
@@ -80,6 +95,8 @@ class YodesiCatalogDataSource @Inject constructor() : CatalogDataSource {
             response.body?.string() ?: error("Empty body for $url")
         }
     }
+
+    private fun String.parse(): Document = Jsoup.parse(this, baseUrl)
 
     private fun parseDate(displayDate: String): String? {
         // "11 Dec 2026" → "2026-12-11"

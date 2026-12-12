@@ -87,4 +87,7 @@ dependencies {
     // Network (Cloudflare DoH via DnsOverHttps)
     implementation(libs.okhttp)
     implementation(libs.okhttp.dnsoverhttps)
+
+    // HTML parsing (catalog scrapers)
+    implementation(libs.jsoup)
 }
