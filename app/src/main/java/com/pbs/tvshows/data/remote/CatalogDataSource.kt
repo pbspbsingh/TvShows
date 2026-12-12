@@ -1,6 +1,6 @@
 package com.pbs.tvshows.data.remote
 
-/** Catalog data source: Channel → Show → Episode hierarchy. Provider-agnostic; selected via [CatalogProviderRegistry]. */
+/** Supplies the channel, show, and episode catalog. */
 interface CatalogDataSource {
     val providerId: String
     suspend fun fetchChannels(): List<CatalogChannel>

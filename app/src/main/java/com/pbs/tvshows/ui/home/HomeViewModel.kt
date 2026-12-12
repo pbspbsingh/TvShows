@@ -29,7 +29,6 @@ class HomeViewModel @Inject constructor(private val repository: ShowRepository) 
 
     private val syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     private val isRunning = AtomicBoolean(false)
-    private var hasRequestedInitialSync = false
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeChannels(),
@@ -43,13 +42,7 @@ class HomeViewModel @Inject constructor(private val repository: ShowRepository) 
         initialValue = HomeUiState(),
     )
 
-    /**
-     * Called once on first composition. The repository applies the TTL:
-     * network work happens only when the catalog is older than 24 h.
-     */
-    fun onFirstResume() {
-        if (hasRequestedInitialSync) return
-        hasRequestedInitialSync = true
+    init {
         sync(force = false)
     }
 
@@ -65,8 +58,10 @@ class HomeViewModel @Inject constructor(private val repository: ShowRepository) 
             try {
                 repository.syncCatalog(force = force)
                 syncStatus.value = SyncStatus.Idle
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e !is CancellationException) Log.e(TAG, "Catalog sync failed (force=$force)", e)
+                Log.e(TAG, "Catalog sync failed (force=$force)", e)
                 syncStatus.value = SyncStatus.Failed(e.message ?: "Catalog sync failed")
             } finally {
                 isRunning.set(false)

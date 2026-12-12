@@ -14,7 +14,7 @@ the Android app — the monorepo (Rust server, web, old apps) stays on `main`.
 | Build (`./gradlew assembleDebug`) | ✅ Green (AGP 9.5.3 · Gradle 9.6 · Kotlin 2.4.21) |
 | App skeleton (dual phone/TV launchers, Hilt, Room, Navigation) | ✅ Done |
 | Screens | ✅ Home (channel sections → horizontal show rows) → Detail (episode list + force refresh) → full-screen Player |
-| Data | ✅ yodesi catalog scraper + megaplays stream resolver wired via `CatalogProviderRegistry` / `StreamResolver` |
+| Data | ✅ YoDesi catalog scraper and Megaplays stream resolver wired through Hilt |
 | Live catalog | Channel discovery, show listings, and episode pagination verified on a Pixel 5a |
 | Room cache | ✅ Schema v1 — slug-keyed `Channel` → `Show` → `Episode` + `SyncMeta` (TTL bookkeeping); no migrations (app has never shipped) |
 | Refresh policy | Catalog and episode caches expire after 24 h. Non-empty reads with a fresh timestamp skip network refresh. Home and Detail can force a refresh |
@@ -88,7 +88,7 @@ app/src/main/java/com/pbs/tvshows/
 │   │   ├── net/        DohHttpClient — Cloudflare DoH OkHttp client factory
 │   │   ├── yodesi/     YodesiCatalogDataSource — catalog scraper (provider)
 │   │   ├── megaplays/  MegaplaysStreamResolver — stream resolver (provider)
-│   │   ├── CatalogProviderRegistry / CatalogDataSource
+│   │   ├── CatalogDataSource
 │   │   ├── MasterPlaylistRegistry + InMemoryMasterPlaylistRegistry
 │   │   │               (megaplays-master://<key> ⇄ HLS master playlist, 10-min TTL)
 │   │   ├── AppDataSourceFactory — playback DataSource (registry + DoH OkHttp)
@@ -100,7 +100,7 @@ app/src/main/java/com/pbs/tvshows/
 ```
 
 Data flow: UI observes Room Flows (single source of truth) → `ShowRepository` syncs from
-registered `CatalogDataSource` providers (24 h TTL, `sync_meta` keys `catalog` /
+`CatalogDataSource` (24 h TTL, `sync_meta` keys `catalog` /
 `episodes:<showSlug>`) → upserts into Room. The UI never touches the network directly.
 
 Playback flow: episode → `StreamResolver.resolve()` (DoH) → master playlist registered in

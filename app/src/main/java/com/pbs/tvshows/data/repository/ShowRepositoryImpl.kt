@@ -13,8 +13,8 @@ import com.pbs.tvshows.data.local.entity.Episode
 import com.pbs.tvshows.data.local.entity.Show
 import com.pbs.tvshows.data.local.entity.SyncMeta
 import com.pbs.tvshows.data.remote.CatalogChannel
+import com.pbs.tvshows.data.remote.CatalogDataSource
 import com.pbs.tvshows.data.remote.CatalogEpisode
-import com.pbs.tvshows.data.remote.CatalogProviderRegistry
 import com.pbs.tvshows.data.remote.CatalogShow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,7 +29,7 @@ class ShowRepositoryImpl @Inject constructor(
     private val showDao: ShowDao,
     private val episodeDao: EpisodeDao,
     private val syncMetaDao: SyncMetaDao,
-    private val catalogRegistry: CatalogProviderRegistry,
+    private val provider: CatalogDataSource,
 ) : ShowRepository {
 
     override fun observeChannels(): Flow<List<Channel>> = channelDao.observeAll()
@@ -45,7 +45,6 @@ class ShowRepositoryImpl @Inject constructor(
             Log.d(TAG, "Skipping catalog sync because the cached sync timestamp is fresh")
             return@withContext
         }
-        val provider = catalogRegistry.activeProvider.value
         val started = SystemClock.elapsedRealtime()
         Log.d(TAG, "Starting catalog sync with ${provider.providerId} (force=$force)")
         val channels = provider.fetchChannels()
@@ -73,7 +72,6 @@ class ShowRepositoryImpl @Inject constructor(
             )
             return@withContext
         }
-        val provider = catalogRegistry.activeProvider.value
         val started = SystemClock.elapsedRealtime()
         Log.d(
             TAG,

@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +46,6 @@ import com.pbs.tvshows.ui.common.SyncStatus
  * Episode list for one show. Opening the screen renders cached episodes
  * instantly and refreshes in the background only when stale (>24 h).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailScreen(onEpisodeClick: (String) -> Unit, onBack: () -> Unit, viewModel: DetailViewModel = hiltViewModel()) {
     val show by viewModel.show.collectAsStateWithLifecycle()

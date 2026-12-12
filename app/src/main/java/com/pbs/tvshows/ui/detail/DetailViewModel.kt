@@ -56,14 +56,10 @@ class DetailViewModel @Inject constructor(savedStateHandle: SavedStateHandle, pr
             try {
                 repository.syncEpisodes(showSlug, force = force)
                 _syncStatus.value = SyncStatus.Idle
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e !is CancellationException) {
-                    Log.e(
-                        TAG,
-                        "Episode sync failed for $showSlug (force=$force)",
-                        e,
-                    )
-                }
+                Log.e(TAG, "Episode sync failed for $showSlug (force=$force)", e)
                 _syncStatus.value = SyncStatus.Failed(e.message ?: "Episode sync failed")
             } finally {
                 isRunning.set(false)
