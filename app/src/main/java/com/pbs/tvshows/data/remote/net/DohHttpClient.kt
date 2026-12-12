@@ -43,6 +43,10 @@ object DohHttpClient {
                 chain.proceed(outgoing)
             }
             .eventListener(object : EventListener() {
+                override fun dnsEnd(call: Call, domainName: String, inetAddressList: List<InetAddress>) {
+                    Log.d("TvShowsHttp", "$tag resolved $domainName via Cloudflare DoH")
+                }
+
                 override fun callFailed(call: Call, ioe: IOException) {
                     Log.w(
                         "TvShowsHttp",

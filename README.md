@@ -20,29 +20,15 @@ the Android app — the monorepo (Rust server, web, old apps) stays on `main`.
 | Refresh policy | Catalog and episode caches expire after 24 h. Non-empty reads with a fresh timestamp skip network refresh. Home and Detail can force a refresh |
 | Playback (Media3 ExoPlayer) | ✅ HLS and MP4 over DoH. ExoPlayer adapts when a stream supplies a multivariant playlist. Separate provider URLs are available through the player quality control |
 | Stream URL persistence | 🔒 Never persisted — tokens are short-lived; resolved at play time |
-| DoH (Cloudflare) coverage | ✅ catalog · resolver · playback — ❌ Coil images still on system DNS (deferred, see below) |
+| DoH (Cloudflare) coverage | ✅ catalog · resolver · playback · thumbnails |
 | Quality checks | Android Lint, ktlint, catalog parser tests, and stream selection tests run with `./gradlew check` |
-
-### Known issues
-
-1. **Coil image DoH is blocked by a Kotlin-compiler-level defect.** `coil-network-okhttp`
-   (3.7.0; 3.6.3 showed the same symptom in a mixed-classpath test) publishes an
-   `OkHttpNetworkFetcher` class that the K2 front end (KGP 2.4.21 *and* 2.5.0) refuses to
-   resolve — while `javac` and the JVM load it fine from the identical bytes, in every
-   packaging (jar / directory / raw AAR / repacked), and other classes in the same jar
-   resolve normally. Coil therefore runs with its **default** image loader (system DNS),
-   discovered at runtime via ServiceLoader. DoH-for-images deferred; revisit options:
-   clean 3.6.x downgrade test, custom `NetworkClient` against `coil-network-core`,
-   or a different image library.
-2. Release builds enable R8 (`isMinifyEnabled`); Coil's ServiceLoader-discovered fetchers
-   will likely need keep rules before a release ships.
 
 ## Stack
 
 - AGP 9.5.3 (built-in Kotlin) · Gradle 9.6 · compileSdk/targetSdk 37.2 · minSdk 24 · JDK 17 (source/target)
 - Jetpack Compose (Material 3, BOM 2026.11.01) + Navigation Compose
 - Hilt 2.61 (DI) · Room 2.8.5 (cache) · Media3 1.11.1 (ExoPlayer) · Coil 3.7.0 (images)
-- OkHttp + `okhttp-dnsoverhttps` — Cloudflare DoH for catalog, resolver and playback clients
+- OkHttp + `okhttp-dnsoverhttps` — Cloudflare DoH for catalog, resolver, playback and thumbnail clients
 - Core library desugaring (`java.time` on minSdk 24–25)
 - Pure Compose UI for TV — D-pad focus via Compose's focus system (no Leanback)
 
