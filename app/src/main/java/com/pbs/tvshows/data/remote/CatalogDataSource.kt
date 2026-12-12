@@ -4,9 +4,11 @@ package com.pbs.tvshows.data.remote
 interface CatalogDataSource {
     val providerId: String
     suspend fun fetchChannels(): List<CatalogChannel>
-    suspend fun fetchShows(channelSlug: String, page: Int = 1): List<CatalogShow>
-    suspend fun fetchEpisodes(showSlug: String, page: Int = 1): List<CatalogEpisode>
+    suspend fun fetchShows(channelSlug: String): List<CatalogShow>
+    suspend fun fetchEpisodes(showSlug: String, page: Int = 1): CatalogPage<CatalogEpisode>
 }
+
+data class CatalogPage<T>(val items: List<T>, val hasNext: Boolean)
 
 data class CatalogChannel(val slug: String, val name: String, val logoUrl: String?)
 

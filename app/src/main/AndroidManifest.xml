@@ -14,6 +14,7 @@
     <application
         android:name=".TvShowsApp"
         android:allowBackup="true"
+        android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -22,11 +23,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="true">
-
-            <!-- Banner shown by the Android TV leanback launcher -->
-            <meta-data
-                android:name="android.software.leanback.banner"
-                android:resource="@drawable/tv_banner" />
 
             <!-- Phone launcher -->
             <intent-filter>

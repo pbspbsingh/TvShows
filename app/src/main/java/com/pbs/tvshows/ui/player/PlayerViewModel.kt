@@ -1,12 +1,16 @@
 package com.pbs.tvshows.ui.player
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Base64
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.pbs.tvshows.data.remote.AppDataSourceFactory
@@ -15,6 +19,7 @@ import com.pbs.tvshows.ui.navigation.TvShowsDestinations
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,15 +54,50 @@ class PlayerViewModel @Inject constructor(
                 DefaultMediaSourceFactory(context).setDataSourceFactory(dataSourceFactory),
             )
             .build()
-            .apply { playWhenReady = true }
+            .apply {
+                playWhenReady = true
+                addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        val state = when (playbackState) {
+                            Player.STATE_IDLE -> "idle"
+                            Player.STATE_BUFFERING -> "buffering"
+                            Player.STATE_READY -> "ready"
+                            Player.STATE_ENDED -> "ended"
+                            else -> playbackState.toString()
+                        }
+                        Log.d(TAG, "Player state=$state")
+                    }
+
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        Log.d(TAG, "Playing=$isPlaying")
+                    }
+
+                    override fun onRenderedFirstFrame() {
+                        Log.d(TAG, "Rendered the first video frame")
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        Log.e(
+                            TAG,
+                            "Playback failed (${error.errorCodeName}, cause=${error.cause?.javaClass?.simpleName})",
+                        )
+                        _status.value =
+                            PlaybackStatus.Failed(error.localizedMessage ?: "Playback failed")
+                    }
+                })
+            }
     }
 
     init {
         viewModelScope.launch {
-            _status.value = try {
+            val started = SystemClock.elapsedRealtime()
+            Log.d(TAG, "Resolving episode with ${streamResolver.providerId}")
+            try {
                 // Stream tokens are short-lived: resolve fresh at play time,
                 // never cache.
                 val stream = withContext(Dispatchers.IO) { streamResolver.resolve(episodeUrl) }
+                val elapsed = SystemClock.elapsedRealtime() - started
+                Log.d(TAG, "Resolved stream in ${elapsed}ms (adaptive=${stream.isAbrMaster})")
                 // Explicit MIME: synthetic megaplays-master:// URIs carry no
                 // extension, and the factory needs it to pick the HLS source.
                 player.setMediaItem(
@@ -66,25 +106,31 @@ class PlayerViewModel @Inject constructor(
                         .setMimeType(MimeTypes.APPLICATION_M3U8)
                         .build(),
                 )
+                _status.value = PlaybackStatus.Ready
                 player.prepare()
-                PlaybackStatus.Ready
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                PlaybackStatus.Failed(e.message ?: "Playback failed")
+                Log.e(TAG, "Could not start playback (${e.javaClass.simpleName})")
+                _status.value = PlaybackStatus.Failed(e.message ?: "Playback failed")
             }
         }
     }
 
     override fun onCleared() {
+        Log.d(TAG, "Releasing player")
         player.release()
-        super.onCleared()
     }
 
-    private fun decodeEpisode(encoded: String?): String =
-        checkNotNull(encoded) { "Missing episode argument" }
-            .let {
-                String(
-                    Base64.decode(it, Base64.URL_SAFE or Base64.NO_WRAP),
-                    Charsets.UTF_8,
-                )
-            }
+    private fun decodeEpisode(encoded: String?): String = checkNotNull(encoded) { "Missing episode argument" }
+        .let {
+            String(
+                Base64.decode(it, Base64.URL_SAFE or Base64.NO_WRAP),
+                Charsets.UTF_8,
+            )
+        }
+
+    private companion object {
+        const val TAG = "EpisodePlayback"
+    }
 }

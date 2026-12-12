@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.ktlint)
 }
 
 android {
@@ -22,6 +23,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -39,6 +41,35 @@ android {
     buildFeatures {
         compose = true
     }
+
+    packaging {
+        // AndroidX ships this library already stripped for every bundled ABI.
+        jniLibs.keepDebugSymbols += "**/libandroidx.graphics.path.so"
+    }
+
+    lint {
+        warningsAsErrors = true
+        // Version upgrades are reviewed separately from source and resource defects.
+        disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+    }
+}
+
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
+}
+
+ktlint {
+    version.set(libs.versions.ktlint)
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.compilerArgs.add("-Werror")
+}
+
+tasks.named("check") {
+    dependsOn(":ktlintCheck", "lintDebug")
 }
 
 ksp {
@@ -46,6 +77,8 @@ ksp {
 }
 
 dependencies {
+    testImplementation(libs.junit)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
 
@@ -64,7 +97,7 @@ dependencies {
 
     // Hilt
     implementation(libs.hilt.android)
-    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     ksp(libs.hilt.compiler)
 
     // Room
@@ -74,6 +107,7 @@ dependencies {
 
     // Media playback
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui)
     implementation(libs.media3.datasource.okhttp)
 

@@ -1,5 +1,6 @@
 package com.pbs.tvshows.ui.detail
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,20 +10,19 @@ import com.pbs.tvshows.data.repository.ShowRepository
 import com.pbs.tvshows.ui.common.SyncStatus
 import com.pbs.tvshows.ui.navigation.TvShowsDestinations
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
 
 @HiltViewModel
-class DetailViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
-    private val repository: ShowRepository,
-) : ViewModel() {
+class DetailViewModel @Inject constructor(savedStateHandle: SavedStateHandle, private val repository: ShowRepository) :
+    ViewModel() {
 
     private val showSlug: String =
         checkNotNull(savedStateHandle[TvShowsDestinations.ARG_SHOW_SLUG])
@@ -57,6 +57,13 @@ class DetailViewModel @Inject constructor(
                 repository.syncEpisodes(showSlug, force = force)
                 _syncStatus.value = SyncStatus.Idle
             } catch (e: Exception) {
+                if (e !is CancellationException) {
+                    Log.e(
+                        TAG,
+                        "Episode sync failed for $showSlug (force=$force)",
+                        e,
+                    )
+                }
                 _syncStatus.value = SyncStatus.Failed(e.message ?: "Episode sync failed")
             } finally {
                 isRunning.set(false)
@@ -65,6 +72,7 @@ class DetailViewModel @Inject constructor(
     }
 
     private companion object {
+        const val TAG = "CatalogSync"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

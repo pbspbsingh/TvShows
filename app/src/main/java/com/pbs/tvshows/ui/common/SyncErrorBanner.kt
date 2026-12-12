@@ -17,11 +17,7 @@ import com.pbs.tvshows.R
 
 /** Error banner shown above cached content when a background sync fails. */
 @Composable
-fun SyncErrorBanner(
-    message: String,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun SyncErrorBanner(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,

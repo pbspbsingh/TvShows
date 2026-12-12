@@ -36,7 +36,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.pbs.tvshows.R
@@ -51,10 +51,7 @@ import com.pbs.tvshows.ui.common.SyncStatus
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(
-    onShowClick: (String) -> Unit,
-    viewModel: HomeViewModel = hiltViewModel(),
-) {
+fun HomeScreen(onShowClick: (String) -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { viewModel.onFirstResume() }
@@ -136,7 +133,9 @@ fun HomeScreen(
                         contentPadding = PaddingValues(vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        items(sections, key = { (channel, _) -> channel.slug }) { (channel, shows) ->
+                        items(sections, key = { (channel, _) ->
+                            channel.slug
+                        }) { (channel, shows) ->
                             ChannelSection(
                                 channel = channel,
                                 shows = shows,
@@ -178,11 +177,7 @@ private fun ChannelSection(
 }
 
 @Composable
-private fun ShowCard(
-    show: Show,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun ShowCard(show: Show, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Card(
         onClick = onClick,
         modifier = modifier.width(ShowCardWidth),
@@ -209,10 +204,7 @@ private fun ShowCard(
 }
 
 @Composable
-private fun CenteredContent(
-    padding: PaddingValues,
-    content: @Composable BoxScope.() -> Unit,
-) {
+private fun CenteredContent(padding: PaddingValues, content: @Composable BoxScope.() -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()

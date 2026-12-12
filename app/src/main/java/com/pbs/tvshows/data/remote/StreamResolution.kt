@@ -10,8 +10,4 @@ data class QualityRendition(
 )
 
 /** [playbackUrl] is a synthesized master (ABR) when [isAbrMaster], else a direct variant playlist. */
-data class ResolvedStream(
-    val playbackUrl: String,
-    val qualities: List<QualityRendition>,
-    val isAbrMaster: Boolean,
-)
+data class ResolvedStream(val playbackUrl: String, val qualities: List<QualityRendition>, val isAbrMaster: Boolean)

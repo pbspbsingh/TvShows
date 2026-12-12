@@ -24,7 +24,6 @@ abstract class StreamModule {
         // which Dagger cannot provide.
         @Provides
         @Singleton
-        fun provideMasterPlaylistRegistry(): MasterPlaylistRegistry =
-            InMemoryMasterPlaylistRegistry()
+        fun provideMasterPlaylistRegistry(): MasterPlaylistRegistry = InMemoryMasterPlaylistRegistry()
     }
 }

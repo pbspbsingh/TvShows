@@ -19,17 +19,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.ui.PlayerView
 import com.pbs.tvshows.R
 
 /** Full-screen player: black backdrop, Media3 controller UI, back to exit. */
 @Composable
-fun PlayerScreen(
-    onBack: () -> Unit,
-    viewModel: PlayerViewModel = hiltViewModel(),
-) {
+fun PlayerScreen(onBack: () -> Unit, viewModel: PlayerViewModel = hiltViewModel()) {
     val status by viewModel.status.collectAsStateWithLifecycle()
 
     BackHandler {

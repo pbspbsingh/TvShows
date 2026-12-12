@@ -36,6 +36,7 @@ fun TvShowsTheme(
         }
 
         darkTheme -> DarkColorScheme
+
         else -> LightColorScheme
     }
 

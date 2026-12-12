@@ -4,8 +4,4 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "channels")
-data class Channel(
-    @PrimaryKey val slug: String,
-    val name: String,
-    val logoUrl: String?,
-)
+data class Channel(@PrimaryKey val slug: String, val name: String, val logoUrl: String?)

@@ -1,48 +1,47 @@
 package com.pbs.tvshows.data.remote.megaplays
 
+import android.os.SystemClock
+import android.util.Log
 import com.pbs.tvshows.data.remote.MasterPlaylistRegistry
 import com.pbs.tvshows.data.remote.QualityRendition
 import com.pbs.tvshows.data.remote.ResolvedStream
 import com.pbs.tvshows.data.remote.StreamResolver
 import com.pbs.tvshows.data.remote.net.DohHttpClient
+import javax.inject.Inject
+import javax.inject.Singleton
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import org.jsoup.Jsoup
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Resolves episodes via hindi.megaplays.se embed backend. */
 @Singleton
-class MegaplaysStreamResolver @Inject constructor(
-    private val registry: MasterPlaylistRegistry,
-) : StreamResolver {
+class MegaplaysStreamResolver @Inject constructor(private val registry: MasterPlaylistRegistry) : StreamResolver {
 
     override val providerId = "megaplays"
 
     private val http: OkHttpClient = DohHttpClient.newClient("megaplays-resolver")
-    private val userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
 
     override suspend fun resolve(episodeUrl: String, part: Int): ResolvedStream {
         // 1. Fetch episode page, extract embed iframe
-        val episodeHtml = http.get(episodeUrl)
+        val episodeHtml = http.get(episodeUrl, "Episode page")
         val embedUrl = extractEmbedUrl(episodeHtml, part)
             ?: error("No embed iframe found in $episodeUrl")
 
         // 2. Fetch embed page, extract RT token
-        val embedHtml = http.get(embedUrl)
+        val embedHtml = http.get(embedUrl, "Embed page")
         val rt = extractRtToken(embedHtml)
             ?: error("No RT token found in $embedUrl")
 
         // 3. Fetch qualities (referer-gated)
         val qualitiesJson = http.getQualities(embedUrl, rt)
         val qualities = parseQualities(qualitiesJson)
+        Log.d(TAG, "Part $part returned ${qualities.size} renditions (adaptive=${qualities.size >= 2})")
 
         // 4. Build master playlist (≥2) or return direct (1)
         return if (qualities.size >= 2) {
             val masterPlaylist = buildMasterPlaylist(qualities)
-            val key = "$episodeUrl#$part"
-            val playbackUrl = registry.register(key, masterPlaylist)
+            val playbackUrl = registry.register(masterPlaylist)
             ResolvedStream(
                 playbackUrl = playbackUrl,
                 qualities = qualities,
@@ -74,15 +73,7 @@ class MegaplaysStreamResolver @Inject constructor(
 
     private fun OkHttpClient.getQualities(embedUrl: String, rt: String): String {
         val url = "https://proxy.megaplays.se/?action=qualities&rt=$rt"
-        val request = Request.Builder()
-            .url(url)
-            .header("Referer", embedUrl)
-            .header("User-Agent", userAgent)
-            .build()
-        return newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("Qualities fetch failed: ${response.code}")
-            response.body?.string() ?: error("Empty qualities response")
-        }
+        return get(url, "Qualities", referer = embedUrl)
     }
 
     private fun parseQualities(json: String): List<QualityRendition> {
@@ -101,7 +92,7 @@ class MegaplaysStreamResolver @Inject constructor(
                     bandwidthBps = estimateBandwidth(height),
                     widthPx = width,
                     heightPx = height,
-                )
+                ),
             )
         }
         return result
@@ -132,19 +123,29 @@ class MegaplaysStreamResolver @Inject constructor(
     private fun buildMasterPlaylist(qualities: List<QualityRendition>): String = buildString {
         append("#EXTM3U\n")
         qualities.sortedByDescending { it.heightPx }.forEach { rendition ->
-            append("#EXT-X-STREAM-INF:BANDWIDTH=${rendition.bandwidthBps},RESOLUTION=${rendition.widthPx}x${rendition.heightPx}\n")
+            append(
+                "#EXT-X-STREAM-INF:BANDWIDTH=${rendition.bandwidthBps},RESOLUTION=${rendition.widthPx}x${rendition.heightPx}\n",
+            )
             append("${rendition.playlistUrl}\n")
         }
     }
 
-    private fun OkHttpClient.get(url: String): String {
+    private fun OkHttpClient.get(url: String, stage: String, referer: String? = null): String {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", userAgent)
+            .apply { if (referer != null) header("Referer", referer) }
             .build()
+        val started = SystemClock.elapsedRealtime()
+        Log.d(TAG, "$stage request started (${request.url.host})")
         return newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("HTTP ${response.code} for $url")
-            response.body?.string() ?: error("Empty body for $url")
+            val elapsed = SystemClock.elapsedRealtime() - started
+            Log.d(TAG, "$stage response HTTP ${response.code} in ${elapsed}ms")
+            if (!response.isSuccessful) error("$stage request failed (HTTP ${response.code})")
+            response.body.string()
         }
+    }
+
+    private companion object {
+        const val TAG = "StreamResolver"
     }
 }

@@ -31,10 +31,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.pbs.tvshows.R
@@ -48,11 +49,7 @@ import com.pbs.tvshows.ui.common.SyncStatus
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(
-    onEpisodeClick: (String) -> Unit,
-    onBack: () -> Unit,
-    viewModel: DetailViewModel = hiltViewModel(),
-) {
+fun DetailScreen(onEpisodeClick: (String) -> Unit, onBack: () -> Unit, viewModel: DetailViewModel = hiltViewModel()) {
     val show by viewModel.show.collectAsStateWithLifecycle()
     val episodes by viewModel.episodes.collectAsStateWithLifecycle()
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
@@ -141,11 +138,7 @@ fun DetailScreen(
 }
 
 @Composable
-private fun EpisodeCard(
-    episode: Episode,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun EpisodeCard(episode: Episode, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -176,7 +169,7 @@ private fun EpisodeCard(
                 )
                 if (episode.partCount > 1) {
                     Text(
-                        text = stringResource(R.string.episode_parts, episode.partCount),
+                        text = pluralStringResource(R.plurals.episode_parts, episode.partCount, episode.partCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

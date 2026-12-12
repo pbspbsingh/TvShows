@@ -15,13 +15,13 @@ the Android app — the monorepo (Rust server, web, old apps) stays on `main`.
 | App skeleton (dual phone/TV launchers, Hilt, Room, Navigation) | ✅ Done |
 | Screens | ✅ Home (channel sections → horizontal show rows) → Detail (episode list + force refresh) → full-screen Player |
 | Data | ✅ yodesi catalog scraper + megaplays stream resolver wired via `CatalogProviderRegistry` / `StreamResolver` |
-| Scraper vs live site | ⚠️ Regexes match nothing on current markup (`rm-ch` gone; live uses `dp-ch` / `rm-show-title` / `rm-airdate`) — fix deferred; UI shows an honest empty state until then |
+| Live catalog | Channel discovery, show listings, and episode pagination verified on a Pixel 5a |
 | Room cache | ✅ Schema v1 — slug-keyed `Channel` → `Show` → `Episode` + `SyncMeta` (TTL bookkeeping); no migrations (app has never shipped) |
-| Refresh policy | ✅ Catalog + episodes TTL 24 h; timestamp written only on success; no network on cold start unless stale; force-refresh buttons on Home (catalog) and Detail (episodes) |
+| Refresh policy | Catalog and episode caches expire after 24 h. Non-empty reads with a fresh timestamp skip network refresh. Home and Detail can force a refresh |
 | Playback (Media3 ExoPlayer) | ✅ DoH OkHttp data source; HLS served from in-memory `megaplays-master://` registry; explicit M3U8 MIME on the MediaItem |
 | Stream URL persistence | 🔒 Never persisted — tokens are short-lived; resolved at play time |
 | DoH (Cloudflare) coverage | ✅ catalog · resolver · playback — ❌ Coil images still on system DNS (deferred, see below) |
-| Tests / CI / release signing | ❌ Not started |
+| Quality checks | Android Lint, ktlint, and playlist registry unit tests run with `./gradlew check` |
 
 ### Known issues
 
@@ -34,10 +34,7 @@ the Android app — the monorepo (Rust server, web, old apps) stays on `main`.
    discovered at runtime via ServiceLoader. DoH-for-images deferred; revisit options:
    clean 3.6.x downgrade test, custom `NetworkClient` against `coil-network-core`,
    or a different image library.
-2. **Scraper regex drift** (table above) — data-source logic intentionally untouched for now.
-3. `hiltViewModel` still imported from `androidx.hilt.navigation.compose` (deprecated;
-   moved to `androidx.hilt.lifecycle.viewmodel.compose`) — cosmetic.
-4. Release builds enable R8 (`isMinifyEnabled`); Coil's ServiceLoader-discovered fetchers
+2. Release builds enable R8 (`isMinifyEnabled`); Coil's ServiceLoader-discovered fetchers
    will likely need keep rules before a release ships.
 
 ## Stack
@@ -67,6 +64,19 @@ the Android app — the monorepo (Rust server, web, old apps) stays on `main`.
 
 Prerequisites: JDK 17+, Android SDK with platform `android-37.2` and build-tools 36.x.
 Point `sdk.dir` in `local.properties` at your SDK (gitignored).
+
+## Quality checks
+
+```bash
+./gradlew check          # Strict Android Lint, Kotlin lint and unit tests
+./gradlew ktlintFormat   # Format Kotlin sources and Gradle Kotlin scripts
+```
+
+Trace navigation, sync, network failures, stream resolution, and playback on a connected device:
+
+```bash
+adb logcat -s TvShowsNav CatalogSync YodesiCatalog TvShowsHttp StreamResolver EpisodePlayback
+```
 
 ## Architecture
 
@@ -99,10 +109,9 @@ Playback flow: episode → `StreamResolver.resolve()` (DoH) → master playlist 
 
 ## Data sources
 
-- **Catalog** — `YodesiCatalogDataSource` scrapes the yodesi site (home → channel → show
-  listings). Provider regexes currently match nothing on the live markup; sync then
-  returns 0 rows and the UI shows empty states (the sync timestamp is still written —
-  literal TTL policy).
+- **Catalog** — `YodesiCatalogDataSource` uses Jsoup to read channels from the homepage,
+  shows from each channel's show rail, and episodes from paginated show pages.
+  Empty refreshes leave the last successful sync timestamp intact.
 - **Streams** — `MegaplaysStreamResolver` resolves an episode page → playback URL (HLS).
   URLs are short-lived: never cached in Room, resolved at play time.
 
