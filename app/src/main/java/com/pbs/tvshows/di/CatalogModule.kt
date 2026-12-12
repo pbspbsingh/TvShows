@@ -24,7 +24,11 @@ abstract class CatalogModule {
     companion object {
         @Provides
         @Singleton
-        fun provideCatalogRegistry(providers: Set<CatalogDataSource>): CatalogProviderRegistry =
+        fun provideCatalogRegistry(
+            // Kotlin's Set<CatalogDataSource> erases to Set<? extends ...>, which
+            // won't match Dagger's Set<CatalogDataSource> multibinding binding.
+            providers: @JvmSuppressWildcards Set<CatalogDataSource>,
+        ): CatalogProviderRegistry =
             CatalogProviderRegistryImpl(providers)
     }
 }

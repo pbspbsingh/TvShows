@@ -1,46 +1,74 @@
 package com.pbs.tvshows.ui.player
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.ui.PlayerView
+import com.pbs.tvshows.R
 
+/** Full-screen player: black backdrop, Media3 controller UI, back to exit. */
 @Composable
 fun PlayerScreen(
     onBack: () -> Unit,
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
-    val episode by viewModel.episode.collectAsStateWithLifecycle()
+    val status by viewModel.status.collectAsStateWithLifecycle()
 
     BackHandler {
         viewModel.player.pause()
         onBack()
     }
 
-    if (episode == null) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            CircularProgressIndicator()
-        }
-    } else {
-        AndroidView(
-            factory = { context ->
-                androidx.media3.ui.PlayerView(context).apply {
-                    useController = true
-                    player = viewModel.player
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (val current = status) {
+            PlaybackStatus.Ready -> AndroidView(
+                factory = { context ->
+                    PlayerView(context).apply {
+                        useController = true
+                        player = viewModel.player
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            PlaybackStatus.Loading -> CircularProgressIndicator(color = Color.White)
+
+            is PlaybackStatus.Failed -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = current.message,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onBack) {
+                    Text(stringResource(R.string.back))
                 }
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
+            }
+        }
     }
 }

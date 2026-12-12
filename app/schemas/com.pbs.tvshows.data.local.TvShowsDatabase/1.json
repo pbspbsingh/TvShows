@@ -2,74 +2,51 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "a8dab4634c1c34954512b9a7d15d14a3",
+    "identityHash": "be5616b8ed3a9d3833570c2ac7075429",
     "entities": [
       {
-        "tableName": "shows",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `title` TEXT NOT NULL, `overview` TEXT NOT NULL, `posterUrl` TEXT, `backdropUrl` TEXT, PRIMARY KEY(`id`))",
+        "tableName": "channels",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`slug` TEXT NOT NULL, `name` TEXT NOT NULL, `logoUrl` TEXT, PRIMARY KEY(`slug`))",
         "fields": [
           {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "title",
-            "columnName": "title",
+            "fieldPath": "slug",
+            "columnName": "slug",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "overview",
-            "columnName": "overview",
+            "fieldPath": "name",
+            "columnName": "name",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "posterUrl",
-            "columnName": "posterUrl",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "backdropUrl",
-            "columnName": "backdropUrl",
+            "fieldPath": "logoUrl",
+            "columnName": "logoUrl",
             "affinity": "TEXT"
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "id"
+            "slug"
           ]
         }
       },
       {
-        "tableName": "episodes",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `showId` INTEGER NOT NULL, `season` INTEGER NOT NULL, `episodeNumber` INTEGER NOT NULL, `title` TEXT NOT NULL, `overview` TEXT NOT NULL, `streamUrl` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`showId`) REFERENCES `shows`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "shows",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`slug` TEXT NOT NULL, `channelSlug` TEXT NOT NULL, `title` TEXT NOT NULL, `thumbnailUrl` TEXT, `latestAirDate` TEXT, PRIMARY KEY(`slug`), FOREIGN KEY(`channelSlug`) REFERENCES `channels`(`slug`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
+            "fieldPath": "slug",
+            "columnName": "slug",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "showId",
-            "columnName": "showId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "season",
-            "columnName": "season",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "episodeNumber",
-            "columnName": "episodeNumber",
-            "affinity": "INTEGER",
+            "fieldPath": "channelSlug",
+            "columnName": "channelSlug",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
@@ -79,20 +56,76 @@
             "notNull": true
           },
           {
-            "fieldPath": "overview",
-            "columnName": "overview",
+            "fieldPath": "thumbnailUrl",
+            "columnName": "thumbnailUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "latestAirDate",
+            "columnName": "latestAirDate",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "slug"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_shows_channelSlug",
+            "unique": false,
+            "columnNames": [
+              "channelSlug"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_shows_channelSlug` ON `${TABLE_NAME}` (`channelSlug`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "channels",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "channelSlug"
+            ],
+            "referencedColumns": [
+              "slug"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "episodes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`episodeUrl` TEXT NOT NULL, `showSlug` TEXT NOT NULL, `airDate` TEXT, `thumbnailUrl` TEXT, `partCount` INTEGER NOT NULL, PRIMARY KEY(`episodeUrl`), FOREIGN KEY(`showSlug`) REFERENCES `shows`(`slug`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "episodeUrl",
+            "columnName": "episodeUrl",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "streamUrl",
-            "columnName": "streamUrl",
+            "fieldPath": "showSlug",
+            "columnName": "showSlug",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "durationMs",
-            "columnName": "durationMs",
+            "fieldPath": "airDate",
+            "columnName": "airDate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "thumbnailUrl",
+            "columnName": "thumbnailUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "partCount",
+            "columnName": "partCount",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -100,18 +133,18 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "id"
+            "episodeUrl"
           ]
         },
         "indices": [
           {
-            "name": "index_episodes_showId",
+            "name": "index_episodes_showSlug",
             "unique": false,
             "columnNames": [
-              "showId"
+              "showSlug"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_episodes_showId` ON `${TABLE_NAME}` (`showId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_episodes_showSlug` ON `${TABLE_NAME}` (`showSlug`)"
           }
         ],
         "foreignKeys": [
@@ -120,18 +153,42 @@
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "showId"
+              "showSlug"
             ],
             "referencedColumns": [
-              "id"
+              "slug"
             ]
           }
         ]
+      },
+      {
+        "tableName": "sync_meta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `lastSyncedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSyncedAt",
+            "columnName": "lastSyncedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a8dab4634c1c34954512b9a7d15d14a3')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'be5616b8ed3a9d3833570c2ac7075429')"
     ]
   }
 }

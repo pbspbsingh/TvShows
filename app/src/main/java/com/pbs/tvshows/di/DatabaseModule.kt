@@ -3,8 +3,10 @@ package com.pbs.tvshows.di
 import android.content.Context
 import androidx.room.Room
 import com.pbs.tvshows.data.local.TvShowsDatabase
+import com.pbs.tvshows.data.local.dao.ChannelDao
 import com.pbs.tvshows.data.local.dao.EpisodeDao
 import com.pbs.tvshows.data.local.dao.ShowDao
+import com.pbs.tvshows.data.local.dao.SyncMetaDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -23,8 +25,14 @@ object DatabaseModule {
             .build()
 
     @Provides
+    fun provideChannelDao(database: TvShowsDatabase): ChannelDao = database.channelDao()
+
+    @Provides
     fun provideShowDao(database: TvShowsDatabase): ShowDao = database.showDao()
 
     @Provides
     fun provideEpisodeDao(database: TvShowsDatabase): EpisodeDao = database.episodeDao()
+
+    @Provides
+    fun provideSyncMetaDao(database: TvShowsDatabase): SyncMetaDao = database.syncMetaDao()
 }

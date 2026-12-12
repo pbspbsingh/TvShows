@@ -7,26 +7,46 @@ the Android app — the monorepo (Rust server, web, old apps) stays on `main`.
 
 ## Project state
 
-**Phase: scaffold — build is green; real data and final UI layout are pending.**
+**Phase: data-source integration + UI build-out — build is green, debug APK assembles.**
 
 | Area | Status |
 | --- | --- |
-| Build (`./gradlew assembleDebug`) | ✅ Passing (AGP 9.5.3 · Gradle 9.6 · Kotlin 2.4.21) |
+| Build (`./gradlew assembleDebug`) | ✅ Green (AGP 9.5.3 · Gradle 9.6 · Kotlin 2.4.21) |
 | App skeleton (dual phone/TV launchers, Hilt, Room, Navigation) | ✅ Done |
-| Screens (home grid / detail + episodes / player) | ✅ Placeholder UI — final layout TBD |
-| Data | ⏳ `PlaceholderRemoteDataSource` (no-op); real source = Rust server on `main` |
-| Room cache | ✅ `Show`/`Episode` schema v1 — to be remapped to the real API models |
-| Playback (Media3 ExoPlayer) | ✅ Wired; DoH (Cloudflare) via OkHttp data source planned |
+| Screens | ✅ Home (channel sections → horizontal show rows) → Detail (episode list + force refresh) → full-screen Player |
+| Data | ✅ yodesi catalog scraper + megaplays stream resolver wired via `CatalogProviderRegistry` / `StreamResolver` |
+| Scraper vs live site | ⚠️ Regexes match nothing on current markup (`rm-ch` gone; live uses `dp-ch` / `rm-show-title` / `rm-airdate`) — fix deferred; UI shows an honest empty state until then |
+| Room cache | ✅ Schema v1 — slug-keyed `Channel` → `Show` → `Episode` + `SyncMeta` (TTL bookkeeping); no migrations (app has never shipped) |
+| Refresh policy | ✅ Catalog + episodes TTL 24 h; timestamp written only on success; no network on cold start unless stale; force-refresh buttons on Home (catalog) and Detail (episodes) |
+| Playback (Media3 ExoPlayer) | ✅ DoH OkHttp data source; HLS served from in-memory `megaplays-master://` registry; explicit M3U8 MIME on the MediaItem |
+| Stream URL persistence | 🔒 Never persisted — tokens are short-lived; resolved at play time |
+| DoH (Cloudflare) coverage | ✅ catalog · resolver · playback — ❌ Coil images still on system DNS (deferred, see below) |
 | Tests / CI / release signing | ❌ Not started |
 
-Known warning: `hiltViewModel` import is deprecated (moved to
-`androidx.hilt.lifecycle.viewmodel.compose`) — cleanup comes with the UI pass.
+### Known issues
+
+1. **Coil image DoH is blocked by a Kotlin-compiler-level defect.** `coil-network-okhttp`
+   (3.7.0; 3.6.3 showed the same symptom in a mixed-classpath test) publishes an
+   `OkHttpNetworkFetcher` class that the K2 front end (KGP 2.4.21 *and* 2.5.0) refuses to
+   resolve — while `javac` and the JVM load it fine from the identical bytes, in every
+   packaging (jar / directory / raw AAR / repacked), and other classes in the same jar
+   resolve normally. Coil therefore runs with its **default** image loader (system DNS),
+   discovered at runtime via ServiceLoader. DoH-for-images deferred; revisit options:
+   clean 3.6.x downgrade test, custom `NetworkClient` against `coil-network-core`,
+   or a different image library.
+2. **Scraper regex drift** (table above) — data-source logic intentionally untouched for now.
+3. `hiltViewModel` still imported from `androidx.hilt.navigation.compose` (deprecated;
+   moved to `androidx.hilt.lifecycle.viewmodel.compose`) — cosmetic.
+4. Release builds enable R8 (`isMinifyEnabled`); Coil's ServiceLoader-discovered fetchers
+   will likely need keep rules before a release ships.
 
 ## Stack
 
-- AGP 9.5.3 (built-in Kotlin) · Gradle 9.6 · compileSdk/targetSdk 37.2 · minSdk 24 · JDK 17
+- AGP 9.5.3 (built-in Kotlin) · Gradle 9.6 · compileSdk/targetSdk 37.2 · minSdk 24 · JDK 17 (source/target)
 - Jetpack Compose (Material 3, BOM 2026.11.01) + Navigation Compose
 - Hilt 2.61 (DI) · Room 2.8.5 (cache) · Media3 1.11.1 (ExoPlayer) · Coil 3.7.0 (images)
+- OkHttp + `okhttp-dnsoverhttps` — Cloudflare DoH for catalog, resolver and playback clients
+- Core library desugaring (`java.time` on minSdk 24–25)
 - Pure Compose UI for TV — D-pad focus via Compose's focus system (no Leanback)
 
 ### Version pins & why
@@ -42,7 +62,7 @@ Known warning: `hiltViewModel` import is deprecated (moved to
 ## Build
 
 ```bash
-./gradlew assembleDebug
+./gradlew assembleDebug   # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Prerequisites: JDK 17+, Android SDK with platform `android-37.2` and build-tools 36.x.
@@ -53,36 +73,42 @@ Point `sdk.dir` in `local.properties` at your SDK (gitignored).
 ```
 app/src/main/java/com/pbs/tvshows/
 ├── data/
-│   ├── local/        Room entities (Show, Episode), DAOs, database
-│   ├── remote/       ShowRemoteDataSource — the seam for real data
-│   └── repository/   ShowRepository: cache-first; refresh() pulls from remote
-├── di/               Hilt modules (DatabaseModule, AppModule)
-└── ui/               Compose screens (home / detail / player), theme, navigation
+│   ├── local/          Room v1: entity/{Channel,Show,Episode,SyncMeta}, dao/, TvShowsDatabase
+│   ├── remote/
+│   │   ├── net/        DohHttpClient — Cloudflare DoH OkHttp client factory
+│   │   ├── yodesi/     YodesiCatalogDataSource — catalog scraper (provider)
+│   │   ├── megaplays/  MegaplaysStreamResolver — stream resolver (provider)
+│   │   ├── CatalogProviderRegistry / CatalogDataSource
+│   │   ├── MasterPlaylistRegistry + InMemoryMasterPlaylistRegistry
+│   │   │               (megaplays-master://<key> ⇄ HLS master playlist, 10-min TTL)
+│   │   ├── AppDataSourceFactory — playback DataSource (registry + DoH OkHttp)
+│   │   └── StreamResolver / StreamResolution
+│   └── repository/     ShowRepository(Impl) — cache-first, TTL sync, IO dispatch,
+│                       page loops (cap 50), concurrency guard
+├── di/                 AppModule · DatabaseModule · CatalogModule · StreamModule
+└── ui/                 home/ · detail/ · player/ · navigation/ · common/ · theme/
 ```
 
-Data flow: UI observes Room Flows (single source of truth) → `ShowRepository.refresh()`
-calls `ShowRemoteDataSource` → results are upserted into Room. The UI never touches
-the network directly.
+Data flow: UI observes Room Flows (single source of truth) → `ShowRepository` syncs from
+registered `CatalogDataSource` providers (24 h TTL, `sync_meta` keys `catalog` /
+`episodes:<showSlug>`) → upserts into Room. The UI never touches the network directly.
 
-## Data source integration (next)
+Playback flow: episode → `StreamResolver.resolve()` (DoH) → master playlist registered in
+`MasterPlaylistRegistry` → synthetic `megaplays-master://<key>` MediaItem with explicit
+`MimeTypes.APPLICATION_M3U8` → `AppDataSourceFactory` serves it to ExoPlayer.
 
-Real data comes from the Rust server in the monorepo (`main` branch, `server/`):
+## Data sources
 
-- `GET /home` — channel home
-- `GET /episodes/:tv_channel/:tv_show` — episodes for a show
-- episode parts / metadata routes
-- `GET /media` — stream delivery
-- `GET /logo/:tv_channel` — channel logos
-
-Integration steps: implement `data/remote/ShowRemoteDataSource` against these
-endpoints (DTOs + mapping into the Room entities), bind it in `di/AppModule.kt`
-replacing `PlaceholderRemoteDataSource`, then remap the Room schema to the real
-models. Playback will route through an OkHttp data source with a Cloudflare DoH
-resolver (see `cloudflare_resolver/` on `main`).
+- **Catalog** — `YodesiCatalogDataSource` scrapes the yodesi site (home → channel → show
+  listings). Provider regexes currently match nothing on the live markup; sync then
+  returns 0 rows and the UI shows empty states (the sync timestamp is still written —
+  literal TTL policy).
+- **Streams** — `MegaplaysStreamResolver` resolves an episode page → playback URL (HLS).
+  URLs are short-lived: never cached in Room, resolved at play time.
 
 ## Repo & branches
 
-- `android-tv-app` (this branch) — Android app only, clean history, one root commit
+- `android-tv-app` (this branch) — Android app only
 - `main` — monorepo: `server/` (Rust), `web/`, `tv_app/` (React Native),
   `mobile_app/`, `cloudflare_resolver/`, `scripts/`
 

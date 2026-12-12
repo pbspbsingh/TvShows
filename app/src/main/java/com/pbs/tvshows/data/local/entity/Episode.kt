@@ -10,20 +10,19 @@ import androidx.room.PrimaryKey
     foreignKeys = [
         ForeignKey(
             entity = Show::class,
-            parentColumns = ["id"],
-            childColumns = ["showId"],
+            parentColumns = ["slug"],
+            childColumns = ["showSlug"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("showId")],
+    indices = [Index("showSlug")],
 )
 data class Episode(
-    @PrimaryKey val id: Long,
-    val showId: Long,
-    val season: Int,
-    val episodeNumber: Int,
-    val title: String,
-    val overview: String,
-    val streamUrl: String,
-    val durationMs: Long,
+    /** Canonical episode URL on the provider site; also its stable identity. */
+    @PrimaryKey val episodeUrl: String,
+    val showSlug: String,
+    val airDate: String?,
+    val thumbnailUrl: String?,
+    /** >1 when the episode is split into sequential parts. */
+    val partCount: Int,
 )

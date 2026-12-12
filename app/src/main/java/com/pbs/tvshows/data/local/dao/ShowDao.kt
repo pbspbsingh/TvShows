@@ -9,11 +9,11 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ShowDao {
 
-    @Query("SELECT * FROM shows ORDER BY title")
+    @Query("SELECT * FROM shows")
     fun observeAll(): Flow<List<Show>>
 
-    @Query("SELECT * FROM shows WHERE id = :showId")
-    fun observeById(showId: Long): Flow<Show?>
+    @Query("SELECT * FROM shows WHERE slug = :showSlug")
+    fun observeBySlug(showSlug: String): Flow<Show?>
 
     @Query("SELECT COUNT(*) FROM shows")
     suspend fun count(): Int

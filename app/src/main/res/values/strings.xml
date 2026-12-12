@@ -2,6 +2,12 @@
 <resources>
     <string name="app_name">TV Shows</string>
     <string name="back">Back</string>
+    <string name="refresh">Refresh</string>
+    <string name="retry">Retry</string>
     <string name="episodes">Episodes</string>
     <string name="no_episodes">No episodes available</string>
+    <string name="no_shows">No shows available</string>
+    <string name="load_error">Could not load content</string>
+    <string name="unknown_date">Unknown date</string>
+    <string name="episode_parts" translatable="false">%1$d parts</string>
 </resources>

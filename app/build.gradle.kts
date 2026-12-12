@@ -30,6 +30,8 @@ android {
     }
 
     compileOptions {
+        // java.time (LocalDate etc.) on minSdk 24-25.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -73,6 +75,10 @@ dependencies {
     // Media playback
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
+    implementation(libs.media3.datasource.okhttp)
+
+    // java.time backport (catalog scraper uses LocalDate)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     // Images
     implementation(libs.coil.compose)

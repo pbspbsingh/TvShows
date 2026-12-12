@@ -1,5 +1,6 @@
 package com.pbs.tvshows.ui.navigation
 
+import android.util.Base64
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
@@ -13,14 +14,22 @@ import com.pbs.tvshows.ui.player.PlayerScreen
 
 object TvShowsDestinations {
     const val HOME = "home"
-    const val SHOW = "show/{showId}"
-    const val PLAYER = "player/{episodeId}"
+    const val SHOW = "show/{showSlug}"
+    const val PLAYER = "player/{episode}"
 
-    const val ARG_SHOW_ID = "showId"
-    const val ARG_EPISODE_ID = "episodeId"
+    const val ARG_SHOW_SLUG = "showSlug"
+    const val ARG_EPISODE = "episode"
 
-    fun show(showId: Long) = "show/$showId"
-    fun player(episodeId: Long) = "player/$episodeId"
+    fun show(showSlug: String) = "show/$showSlug"
+
+    /** Episode URLs contain slashes and colons; base64url keeps them route-safe. */
+    fun player(episodeUrl: String): String {
+        val encoded = Base64.encodeToString(
+            episodeUrl.toByteArray(),
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+        )
+        return "player/$encoded"
+    }
 }
 
 @Composable
@@ -34,20 +43,20 @@ fun TvShowsNavGraph(modifier: Modifier = Modifier) {
     ) {
         composable(TvShowsDestinations.HOME) {
             HomeScreen(
-                onShowClick = { showId ->
-                    navController.navigate(TvShowsDestinations.show(showId))
+                onShowClick = { showSlug ->
+                    navController.navigate(TvShowsDestinations.show(showSlug))
                 },
             )
         }
         composable(
             route = TvShowsDestinations.SHOW,
             arguments = listOf(
-                navArgument(TvShowsDestinations.ARG_SHOW_ID) { type = NavType.LongType },
+                navArgument(TvShowsDestinations.ARG_SHOW_SLUG) { type = NavType.StringType },
             ),
         ) {
             DetailScreen(
-                onEpisodeClick = { episodeId ->
-                    navController.navigate(TvShowsDestinations.player(episodeId))
+                onEpisodeClick = { episodeUrl ->
+                    navController.navigate(TvShowsDestinations.player(episodeUrl))
                 },
                 onBack = { navController.popBackStack() },
             )
@@ -55,7 +64,7 @@ fun TvShowsNavGraph(modifier: Modifier = Modifier) {
         composable(
             route = TvShowsDestinations.PLAYER,
             arguments = listOf(
-                navArgument(TvShowsDestinations.ARG_EPISODE_ID) { type = NavType.LongType },
+                navArgument(TvShowsDestinations.ARG_EPISODE) { type = NavType.StringType },
             ),
         ) {
             PlayerScreen(onBack = { navController.popBackStack() })
