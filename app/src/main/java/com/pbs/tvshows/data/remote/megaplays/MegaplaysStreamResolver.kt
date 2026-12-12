@@ -37,6 +37,7 @@ class MegaplaysStreamResolver @Inject constructor(private val registry: MasterPl
         val qualitiesJson = http.getQualities(embedUrl, rt)
         val qualities = parseQualities(qualitiesJson)
         Log.d(TAG, "Part $part returned ${qualities.size} renditions (adaptive=${qualities.size >= 2})")
+        check(qualities.isNotEmpty()) { "No playback qualities are available for this episode" }
 
         // 4. Build master playlist (≥2) or return direct (1)
         return if (qualities.size >= 2) {

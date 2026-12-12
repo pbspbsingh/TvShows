@@ -8,6 +8,7 @@
     <string name="no_shows">No shows available</string>
     <string name="load_error">Could not load content</string>
     <string name="unknown_date">Unknown date</string>
+    <string name="video_quality">Video quality</string>
     <plurals name="episode_parts">
         <item quantity="one">%1$d part</item>
         <item quantity="other">%1$d parts</item>
