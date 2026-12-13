@@ -20,8 +20,20 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        create("release") {
+            val password = providers.gradleProperty("tvShowsReleaseStorePassword").getOrElse("")
+            storeFile = gradle.gradleUserHomeDir.resolve("tvshows-release.p12")
+            storeType = "PKCS12"
+            keyAlias = "tvshows"
+            storePassword = password
+            keyPassword = password
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

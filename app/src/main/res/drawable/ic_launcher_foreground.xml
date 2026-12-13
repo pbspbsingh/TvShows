@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive icon foreground: simple play glyph, centered within the safe zone. -->
+<!-- The same silhouette serves as the adaptive foreground and themed icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M44,36 L44,72 L74,54 Z" />
+        android:pathData="M36,34 H72 Q82,34 82,44 V64 Q82,74 72,74 H36 Q26,74 26,64 V44 Q26,34 36,34 Z"
+        android:strokeColor="@color/ic_launcher_ink"
+        android:strokeWidth="4.5" />
+    <path
+        android:fillColor="@color/ic_launcher_ink"
+        android:pathData="M49.5,44.5 L63,52 Q66.5,54 63,56 L49.5,63.5 Q46,65.5 46,61.5 V46.5 Q46,42.5 49.5,44.5 Z" />
 </vector>
