@@ -18,10 +18,7 @@ interface StreamResolver {
  * Part structure of an episode. [embedUrls] has one entry per part, in order
  * (index 0 = part 1). Multi-part episodes play sequentially.
  */
-data class EpisodeInfo(
-    val partCount: Int,
-    val embedUrls: List<String>,
-) {
+data class EpisodeInfo(val partCount: Int, val embedUrls: List<String>) {
     init {
         require(partCount >= 1) { "partCount must be >= 1" }
         require(embedUrls.size == partCount) { "embedUrls size must equal partCount" }

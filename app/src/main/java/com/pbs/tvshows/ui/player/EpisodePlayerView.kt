@@ -102,8 +102,7 @@ internal class EpisodePlayerView(
     }
 
     private fun showPartOptions() {
-        val currentPart = (player?.currentMediaItem?.mediaMetadata?.extras
-            ?.getInt(EXTRA_PART) ?: 1)
+        val currentPart = player?.currentMediaItem?.mediaMetadata?.extras?.getInt(EXTRA_PART) ?: 1
         val title = context.getString(R.string.video_part)
         val labels = (1..partCount).map { context.getString(R.string.part_label, it) }.toTypedArray()
         partDialog = AlertDialog.Builder(context)

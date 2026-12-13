@@ -32,11 +32,8 @@ import kotlinx.coroutines.withContext
 
 sealed interface PlaybackStatus {
     data object Loading : PlaybackStatus
-    data class Ready(
-        val alternateQualities: Map<String, String>,
-        val partCount: Int,
-        val currentPart: Int,
-    ) : PlaybackStatus
+    data class Ready(val alternateQualities: Map<String, String>, val partCount: Int, val currentPart: Int) :
+        PlaybackStatus
 
     data class Failed(val message: String) : PlaybackStatus
 }
