@@ -60,48 +60,51 @@ class PlayerViewModel @Inject constructor(
     private var episodeInfo: EpisodeInfo? = null
 
     private var partSwitchInFlight = false
+    private var isPlayerVisible = false
+    private var autoplayPending = true
+    private var activePlayer: ExoPlayer? = null
 
-    val player: ExoPlayer by lazy {
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(context).setDataSourceFactory(dataSourceFactory),
-            )
-            .build()
-            .apply {
-                playWhenReady = true
-                setRepeatMode(Player.REPEAT_MODE_OFF)
-                addListener(object : Player.Listener {
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        val state = when (playbackState) {
-                            Player.STATE_IDLE -> "idle"
-                            Player.STATE_BUFFERING -> "buffering"
-                            Player.STATE_READY -> "ready"
-                            Player.STATE_ENDED -> "ended"
-                            else -> playbackState.toString()
-                        }
-                        Log.d(TAG, "Player state=$state")
-                        if (playbackState == Player.STATE_ENDED) advancePart()
-                    }
+    val player: ExoPlayer
+        get() = activePlayer ?: createPlayer().also { activePlayer = it }
 
-                    override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        Log.d(TAG, "Playing=$isPlaying")
+    private fun createPlayer(): ExoPlayer = ExoPlayer.Builder(context)
+        .setMediaSourceFactory(
+            DefaultMediaSourceFactory(context).setDataSourceFactory(dataSourceFactory),
+        )
+        .build()
+        .apply {
+            setRepeatMode(Player.REPEAT_MODE_OFF)
+            addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    val state = when (playbackState) {
+                        Player.STATE_IDLE -> "idle"
+                        Player.STATE_BUFFERING -> "buffering"
+                        Player.STATE_READY -> "ready"
+                        Player.STATE_ENDED -> "ended"
+                        else -> playbackState.toString()
                     }
+                    Log.d(TAG, "Player state=$state")
+                    if (playbackState == Player.STATE_ENDED) advancePart()
+                }
 
-                    override fun onRenderedFirstFrame() {
-                        Log.d(TAG, "Rendered the first video frame")
-                    }
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    Log.d(TAG, "Playing=$isPlaying")
+                }
 
-                    override fun onPlayerError(error: PlaybackException) {
-                        Log.e(
-                            TAG,
-                            "Playback failed (${error.errorCodeName}, cause=${error.cause?.javaClass?.simpleName})",
-                        )
-                        _status.value =
-                            PlaybackStatus.Failed(error.localizedMessage ?: "Playback failed")
-                    }
-                })
-            }
-    }
+                override fun onRenderedFirstFrame() {
+                    Log.d(TAG, "Rendered the first video frame")
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    Log.e(
+                        TAG,
+                        "Playback failed (${error.errorCodeName}, cause=${error.cause?.javaClass?.simpleName})",
+                    )
+                    _status.value =
+                        PlaybackStatus.Failed(error.localizedMessage ?: "Playback failed")
+                }
+            })
+        }
 
     init {
         viewModelScope.launch {
@@ -115,9 +118,7 @@ class PlayerViewModel @Inject constructor(
                 val stream = withContext(Dispatchers.IO) { streamResolver.resolve(episodeUrl, 1) }
                 val elapsed = SystemClock.elapsedRealtime() - started
                 Log.d(TAG, "Resolved ${stream.mimeType} stream in ${elapsed}ms")
-                player.setMediaItem(buildMediaItem(stream, 1))
-                _status.value = PlaybackStatus.Ready(stream.alternateQualities, info.partCount, 1)
-                player.prepare()
+                preparePart(stream, PlaybackStatus.Ready(stream.alternateQualities, info.partCount, 1))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -125,6 +126,17 @@ class PlayerViewModel @Inject constructor(
                 _status.value = PlaybackStatus.Failed(e.message ?: "Playback failed")
             }
         }
+    }
+
+    fun onPlayerVisible() {
+        isPlayerVisible = true
+        autoplayIfReady()
+    }
+
+    fun onPlayerHidden() {
+        isPlayerVisible = false
+        autoplayPending = false
+        activePlayer?.pause()
     }
 
     /** Switches playback to [part] (1-based). Returns false when it is already playing. */
@@ -135,13 +147,11 @@ class PlayerViewModel @Inject constructor(
         if (part == current) return false
         val qualities = (_status.value as? PlaybackStatus.Ready)?.alternateQualities.orEmpty()
         partSwitchInFlight = true
+        autoplayPending = isPlayerVisible
         viewModelScope.launch {
             try {
                 val stream = withContext(Dispatchers.IO) { streamResolver.resolve(episodeUrl, part) }
-                _status.value = PlaybackStatus.Ready(qualities, info.partCount, part)
-                player.setMediaItem(buildMediaItem(stream, part))
-                player.prepare()
-                player.playWhenReady = true
+                preparePart(stream, PlaybackStatus.Ready(qualities, info.partCount, part))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -152,6 +162,19 @@ class PlayerViewModel @Inject constructor(
             }
         }
         return true
+    }
+
+    private fun preparePart(stream: ResolvedStream, ready: PlaybackStatus.Ready) {
+        player.setMediaItem(buildMediaItem(stream, ready.currentPart))
+        _status.value = ready
+        player.prepare()
+        autoplayIfReady()
+    }
+
+    private fun autoplayIfReady() {
+        if (!isPlayerVisible || !autoplayPending || _status.value !is PlaybackStatus.Ready) return
+        autoplayPending = false
+        player.play()
     }
 
     private fun advancePart() {
@@ -168,7 +191,8 @@ class PlayerViewModel @Inject constructor(
 
     override fun onCleared() {
         Log.d(TAG, "Releasing player")
-        player.release()
+        activePlayer?.release()
+        activePlayer = null
     }
 
     private fun buildMediaItem(stream: ResolvedStream, part: Int) = MediaItem.Builder()

@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.pbs.tvshows.R
@@ -31,8 +32,13 @@ import com.pbs.tvshows.R
 fun PlayerScreen(onBack: () -> Unit, viewModel: PlayerViewModel = hiltViewModel()) {
     val status by viewModel.status.collectAsStateWithLifecycle()
 
+    LifecycleStartEffect(viewModel) {
+        viewModel.onPlayerVisible()
+        onStopOrDispose { viewModel.onPlayerHidden() }
+    }
+
     BackHandler {
-        viewModel.player.pause()
+        viewModel.onPlayerHidden()
         onBack()
     }
 
