@@ -1,5 +1,6 @@
 package com.pbs.tvshows.ui.player
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Context
@@ -18,6 +19,9 @@ import androidx.media3.ui.R as MediaUiR
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import com.pbs.tvshows.R
 
+// Created only programmatically from Compose's AndroidView, never inflated from
+// XML, so the tools-only inflation constructors lint expects are unnecessary.
+@SuppressLint("ViewConstructor")
 @OptIn(UnstableApi::class)
 internal class EpisodePlayerView(
     context: Context,
